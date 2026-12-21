@@ -1,0 +1,10 @@
+import { verifyItems, findVagueTerms, Item } from "./verify";
+const req = "Build a modern website quickly. We need a contact form.";
+const mk = (status: Item["status"], quote: string): Item => ({ category: "feature", text: "t", status, quote, note: "", source: "ai" });
+const out = verifyItems(req, [mk("confirmed", "contact  FORM"), mk("confirmed", "online payments"), mk("missing", "x")]);
+console.assert(out[0].status === "confirmed", "real quote stays confirmed");
+console.assert(out[1].status === "unclear" && out[1].quote === "", "fake quote is downgraded");
+console.assert(out[2].quote === "", "missing has no quote");
+const v = findVagueTerms(req).map((i) => i.quote.toLowerCase());
+console.assert(v.includes("modern") && v.includes("quickly"), "vague terms found");
+console.log("verify tests passed");

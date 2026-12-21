@@ -1,0 +1,16 @@
+:root{--bg:#f4f6f8;--ink:#17202b;--mute:#5b6675;--line:#d5dbe3;--card:#fff;--accent:#1f4fbf;--ok:#17703f;--warn:#9a6200;--bad:#a8323a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 20px 64px}h1{font-size:2rem;margin:0}header p{color:var(--mute);margin:.3rem 0 1.5rem;max-width:60ch}
+h2{font-size:1.05rem;margin:0 0 .6rem}label{font-weight:600;display:block;margin-bottom:.4rem}
+textarea{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);resize:vertical}
+button{font:inherit;font-weight:600;padding:10px 18px;border:0;border-radius:6px;background:var(--accent);color:#fff;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent);padding:5px 12px}
+:focus-visible{outline:3px solid #7aa2ff;outline-offset:2px}
+.row{display:flex;gap:14px;align-items:center;margin-top:10px;flex-wrap:wrap}.between{justify-content:space-between;margin-top:0}.hint{color:var(--mute);font-size:.88rem}
+.error{color:var(--bad);font-weight:600}.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;margin-top:32px;align-items:start}
+aside{position:sticky;top:16px}blockquote{margin:0;padding:14px;background:var(--card);border-left:4px solid var(--accent);font-family:Georgia,serif;white-space:pre-wrap}
+.items{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:8px}.items li{display:flex;gap:12px;padding:12px;background:var(--card);border:1px solid var(--line);border-left-width:5px;border-radius:6px}
+.items li.confirmed{border-left-color:var(--ok)}.items li.unclear{border-left-color:var(--warn)}.items li.missing{border-left-color:var(--bad)}
+.badge{font-size:.78rem;font-weight:700;min-width:76px}.confirmed .badge{color:var(--ok)}.unclear .badge{color:var(--warn)}.missing .badge{color:var(--bad)}
+.items div{display:grid;gap:2px}small{color:var(--mute)}q{font-family:Georgia,serif}em{color:var(--mute);font-size:.9rem}.box{margin-bottom:22px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}aside{position:static}}
