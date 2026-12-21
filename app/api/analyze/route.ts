@@ -45,20 +45,20 @@ export async function POST(req: Request) {
     generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.2, ...(process.env.GEMINI_THINKING ? { thinkingConfig: { thinkingLevel: process.env.GEMINI_THINKING } } : {}) },
   });
   const call = (m: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body });
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body, signal: AbortSignal.timeout(24000) }).catch(() => null);
   try {
-    let r = await call(cachedModel || process.env.GEMINI_MODEL || "gemini-2.5-flash");
-    if (r.status === 404) { // model name retired or renamed: pick a current Flash model from the account's model list
-      const found = await pickModel(key);
-      if (found) { cachedModel = found; r = await call(found); }
-    }
-    // Temporary Google errors (overloaded/rate limited): retry, then try another current Flash model
-    const busy = (x: Response) => [429, 500, 503].includes(x.status);
-    for (let a = 1; a <= 2 && [500, 503].includes(r.status); a++) { await new Promise((ok) => setTimeout(ok, 1500 * a)); r = await call(cachedModel || process.env.GEMINI_MODEL || "gemini-2.5-flash"); }
-    if (busy(r)) {
+    // Try the chosen model; if it is slow, busy, limited or missing, try one other current Flash model.
+    const primary = cachedModel || process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    let r = await call(primary);
+    if (!r || [404, 429, 500, 503].includes(r.status)) {
       const alt = await pickModel(key);
-      if (alt && alt !== (cachedModel || process.env.GEMINI_MODEL)) r = await call(alt);
+      if (alt && alt !== primary) {
+        const r2 = await call(alt);
+        if (r2 && r2.ok) { r = r2; cachedModel = alt; }
+        else if (!r) r = r2;
+      }
     }
+    if (!r) return NextResponse.json({ error: "The AI service took too long to respond. Please try again in a minute. Your text is still here." }, { status: 504 });
     if (r.status === 429) return NextResponse.json({ error: "The AI service is busy or its usage limit was reached. Please wait a minute and try again. Your text is still here." }, { status: 429 });
     if (!r.ok) return NextResponse.json({ error: `The AI service returned an error (${r.status}). Your text is still here; try again.` }, { status: 502 });
     const data = await r.json();
