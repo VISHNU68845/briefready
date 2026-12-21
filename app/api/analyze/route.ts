@@ -42,7 +42,7 @@ export async function POST(req: Request) {
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ role: "user", parts: [{ text: "PROJECT REQUEST:\n" + request }] }],
-    generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.2 },
+    generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.2, ...(process.env.GEMINI_THINKING ? { thinkingConfig: { thinkingLevel: process.env.GEMINI_THINKING } } : {}) },
   });
   const call = (m: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body });
