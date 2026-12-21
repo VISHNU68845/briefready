@@ -54,12 +54,13 @@ export async function POST(req: Request) {
     }
     // Temporary Google errors (overloaded/rate limited): retry, then try another current Flash model
     const busy = (x: Response) => [429, 500, 503].includes(x.status);
-    for (let a = 1; a <= 2 && busy(r); a++) { await new Promise((ok) => setTimeout(ok, 1500 * a)); r = await call(cachedModel || process.env.GEMINI_MODEL || "gemini-2.5-flash"); }
+    for (let a = 1; a <= 2 && [500, 503].includes(r.status); a++) { await new Promise((ok) => setTimeout(ok, 1500 * a)); r = await call(cachedModel || process.env.GEMINI_MODEL || "gemini-2.5-flash"); }
     if (busy(r)) {
       const alt = await pickModel(key);
       if (alt && alt !== (cachedModel || process.env.GEMINI_MODEL)) r = await call(alt);
     }
-    if (!r.ok) return NextResponse.json({ error: `The AI service returned an error (${r.status}). Check GEMINI_API_KEY and GEMINI_MODEL. Your text is still here; try again.` }, { status: 502 });
+    if (r.status === 429) return NextResponse.json({ error: "The AI service is busy or its usage limit was reached. Please wait a minute and try again. Your text is still here." }, { status: 429 });
+    if (!r.ok) return NextResponse.json({ error: `The AI service returned an error (${r.status}). Your text is still here; try again.` }, { status: 502 });
     const data = await r.json();
     const parsed = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}");
     const ai: Item[] = (parsed.items ?? []).map((i: Item) => ({ ...i, source: "ai" as const }));
