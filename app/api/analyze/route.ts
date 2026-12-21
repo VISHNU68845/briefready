@@ -1,3 +1,4 @@
+export const maxDuration = 30;
 import { NextResponse } from "next/server";
 import { Item, verifyItems, findVagueTerms } from "@/lib/verify";
 
@@ -21,24 +22,44 @@ const schema = {
   required: ["items", "questions"],
 };
 
+let cachedModel = "";
+async function pickModel(key: string): Promise<string> {
+  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key } });
+  if (!res.ok) return "";
+  const { models = [] } = await res.json();
+  const names: string[] = models
+    .filter((m: { supportedGenerationMethods?: string[]; name: string }) => m.supportedGenerationMethods?.includes("generateContent") && /flash/.test(m.name) && !/lite|image|tts|live|audio|embed|exp|thinking/.test(m.name))
+    .map((m: { name: string }) => m.name.replace("models/", ""));
+  return names.sort().reverse()[0] ?? "";
+}
+
 export async function POST(req: Request) {
   const { request } = await req.json().catch(() => ({ request: "" }));
   if (typeof request !== "string" || request.trim().length < 10) return NextResponse.json({ error: "Paste a project request of at least a few words." }, { status: 400 });
   if (request.length > MAX) return NextResponse.json({ error: `Request is too long. Keep it under ${MAX} characters.` }, { status: 400 });
   const key = process.env.GEMINI_API_KEY;
   if (!key) return NextResponse.json({ error: "Server is missing GEMINI_API_KEY." }, { status: 500 });
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: "user", parts: [{ text: "PROJECT REQUEST:\n" + request }] }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.2 },
+  });
+  const call = (m: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body });
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM }] },
-        contents: [{ role: "user", parts: [{ text: "PROJECT REQUEST:\n" + request }] }],
-        generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.2 },
-      }),
-    });
-    if (!r.ok) return NextResponse.json({ error: `The AI service returned an error (${r.status}). Your text is still here; try again.` }, { status: 502 });
+    let r = await call(cachedModel || process.env.GEMINI_MODEL || "gemini-2.5-flash");
+    if (r.status === 404) { // model name retired or renamed: pick a current Flash model from the account's model list
+      const found = await pickModel(key);
+      if (found) { cachedModel = found; r = await call(found); }
+    }
+    // Temporary Google errors (overloaded/rate limited): retry, then try another current Flash model
+    const busy = (x: Response) => [429, 500, 503].includes(x.status);
+    for (let a = 1; a <= 2 && busy(r); a++) { await new Promise((ok) => setTimeout(ok, 1500 * a)); r = await call(cachedModel || process.env.GEMINI_MODEL || "gemini-2.5-flash"); }
+    if (busy(r)) {
+      const alt = await pickModel(key);
+      if (alt && alt !== (cachedModel || process.env.GEMINI_MODEL)) r = await call(alt);
+    }
+    if (!r.ok) return NextResponse.json({ error: `The AI service returned an error (${r.status}). Check GEMINI_API_KEY and GEMINI_MODEL. Your text is still here; try again.` }, { status: 502 });
     const data = await r.json();
     const parsed = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}");
     const ai: Item[] = (parsed.items ?? []).map((i: Item) => ({ ...i, source: "ai" as const }));
